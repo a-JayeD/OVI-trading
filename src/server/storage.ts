@@ -50,8 +50,8 @@ export function sniffMime(bytes: Uint8Array, declared: string): string | null {
 }
 
 function localPath(key: string) {
-  const root = path.resolve(process.cwd(), env().LOCAL_STORAGE_DIR);
-  const full = path.resolve(root, key);
+  const root = path.resolve(/*turbopackIgnore: true*/ process.cwd(), env().LOCAL_STORAGE_DIR);
+  const full = path.resolve(/*turbopackIgnore: true*/ root, key);
   if (!full.startsWith(root + path.sep)) throw new Error("Invalid storage key");
   return full;
 }
