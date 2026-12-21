@@ -1,0 +1,189 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   OVI DRIVE design tokens
+   Obsidian #111315 · Graphite #25282B · Champagne Gold #C4A46C
+   Warm Ivory #F4F2ED · White #FFFFFF
+   Gold is an accent (rules, focus, highlights) — never body text on light.
+--------------------------------------------------------------------------- */
+:root {
+  --canvas: #f6f4ef;
+  --surface: #ffffff;
+  --surface-2: #faf9f6;
+  --surface-3: #f1eee8;
+  --line: #e7e3db;
+  --line-strong: #d5cfc3;
+  --ink: #111315;
+  --ink-2: #3f444a;
+  --ink-3: #6f747b;
+  --ink-4: #9a9ea4;
+  --gold: #c4a46c;
+  --gold-ink: #85693a;
+  --gold-soft: #f4ecdd;
+  --primary: #111315;
+  --primary-ink: #ffffff;
+  --primary-hover: #25282b;
+  --sidebar: #111315;
+  --sidebar-2: #1b1d20;
+  --sidebar-ink: #e9e5dc;
+  --sidebar-ink-2: #8e9196;
+  --focus: #c4a46c;
+
+  --tone-neutral: #3f444a;   --tone-neutral-bg: #efece6;
+  --tone-muted: #6f747b;     --tone-muted-bg: #f2f0ec;
+  --tone-info: #275d8c;      --tone-info-bg: #e5eef7;
+  --tone-progress: #5a4b9e;  --tone-progress-bg: #eeebf8;
+  --tone-warning: #9a6512;   --tone-warning-bg: #fbf0db;
+  --tone-success: #23704f;   --tone-success-bg: #e3f1ea;
+  --tone-danger: #a8392a;    --tone-danger-bg: #f9e5e1;
+  --tone-accent: #85693a;    --tone-accent-bg: #f4ecdd;
+
+  /* Chart series — validated (dataviz validator, light, #fff): all checks pass */
+  --series-1: #2b67b0;
+  --series-2: #b8801a;
+  --series-muted: #c9c4ba;
+  --chart-grid: #ece8e1;
+  --chart-axis: #d5cfc3;
+  /* Ordinal ramp (validated --ordinal): stage 1 → 4 */
+  --ord-1: #93b4e0; --ord-1-ink: #111315;
+  --ord-2: #5f8ecb; --ord-2-ink: #111315;
+  --ord-3: #2b67b0; --ord-3-ink: #ffffff;
+  --ord-4: #173f70; --ord-4-ink: #ffffff;
+
+  --shadow-card: 0 1px 2px rgb(17 19 21 / 0.04), 0 1px 1px rgb(17 19 21 / 0.02);
+  --shadow-pop: 0 12px 32px -8px rgb(17 19 21 / 0.18), 0 2px 6px rgb(17 19 21 / 0.06);
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #0d0e10;
+  --surface: #16181b;
+  --surface-2: #1b1d21;
+  --surface-3: #22252a;
+  --line: #2a2d32;
+  --line-strong: #3a3e44;
+  --ink: #f4f2ed;
+  --ink-2: #c9c5bc;
+  --ink-3: #91959b;
+  --ink-4: #686c72;
+  --gold: #c9ab75;
+  --gold-ink: #d8bd8a;
+  --gold-soft: #2a2419;
+  --primary: #f4f2ed;
+  --primary-ink: #111315;
+  --primary-hover: #ffffff;
+  --sidebar: #0a0b0c;
+  --sidebar-2: #141619;
+  --sidebar-ink: #e9e5dc;
+  --sidebar-ink-2: #7d8086;
+
+  --tone-neutral: #c9c5bc;   --tone-neutral-bg: #26292d;
+  --tone-muted: #91959b;     --tone-muted-bg: #1f2125;
+  --tone-info: #8fb8e0;      --tone-info-bg: #1a2633;
+  --tone-progress: #b3a8ea;  --tone-progress-bg: #231f36;
+  --tone-warning: #e3b25e;   --tone-warning-bg: #2e2414;
+  --tone-success: #7cc8a2;   --tone-success-bg: #15291f;
+  --tone-danger: #ef8f7f;    --tone-danger-bg: #331b17;
+  --tone-accent: #d8bd8a;    --tone-accent-bg: #2a2419;
+
+  /* Chart series — validated (dataviz validator, dark, #16181b): all checks pass */
+  --series-1: #4f93dc;
+  --series-2: #c4922e;
+  --series-muted: #3d4146;
+  --chart-grid: #24272b;
+  --chart-axis: #34383d;
+  --ord-1: #2a5385; --ord-1-ink: #ffffff;
+  --ord-2: #3f78bd; --ord-2-ink: #ffffff;
+  --ord-3: #5f9de2; --ord-3-ink: #111315;
+  --ord-4: #a3c8f0; --ord-4-ink: #111315;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-soft: var(--gold-soft);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-hover: var(--primary-hover);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-2: var(--sidebar-2);
+  --color-sidebar-ink: var(--sidebar-ink);
+  --color-sidebar-ink-2: var(--sidebar-ink-2);
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), ui-serif, Georgia, serif;
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --radius-card: 14px;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--gold-soft);
+    color: var(--ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  input[type="number"]::-webkit-inner-spin-button {
+    opacity: 0.4;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  .gold-rule {
+    background: linear-gradient(90deg, var(--gold), transparent);
+  }
+}
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up {
+  animation: fade-up 180ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+}

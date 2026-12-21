@@ -1,0 +1,55 @@
+# Render Blueprint for OVI DRIVE (see docs/DEPLOYMENT.md).
+# Secrets are declared with sync: false and must be entered in the Render dashboard.
+services:
+  - type: web
+    name: ovi-drive
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: AUTH_MODE
+        value: supabase
+      - key: DEMO_MODE
+        value: "false"
+      - key: STORAGE_DRIVER
+        value: supabase
+      - key: SUPABASE_STORAGE_BUCKET
+        value: ovi-private
+      - key: DB_POOL_MAX
+        value: "10"
+      - key: DB_PREPARE
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: PUBLIC_API_ALLOWED_ORIGINS
+        sync: false
+      - key: PUBLIC_SHOWROOM
+        value: "true"
+
+  - type: cron
+    name: ovi-drive-housekeeping
+    runtime: node
+    region: singapore
+    schedule: "0 * * * *"
+    buildCommand: "true"
+    startCommand: 'curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/daily"'
+    envVars:
+      - key: CRON_SECRET
+        sync: false
+      - key: APP_URL
+        sync: false

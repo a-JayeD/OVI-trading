@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Build-time configuration only. No real database or secret is used:
+    # pages render per request, and the tests run against embedded Postgres.
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54329/postgres
+      AUTH_MODE: local
+      DEMO_MODE: "true"
+      LOCAL_AUTH_SECRET: ci-build-only-secret-not-used-at-runtime-0000
+      STORAGE_DRIVER: local
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Database business-rule, security and unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Typecheck
+        run: npm run typecheck
