@@ -1,0 +1,1 @@
+{"name":"photo-upload","private":true,"type":"module","scripts":{"build":"node upload.mjs"},"dependencies":{"@vercel/blob":"3.0.1"}}
