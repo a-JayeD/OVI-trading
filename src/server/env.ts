@@ -12,14 +12,21 @@ const schema = z
     DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
     /** Set to "false" when connecting through Supabase's transaction pooler (port 6543). */
     DB_PREPARE: z.enum(["true", "false"]).default("true"),
-    /** "supabase" for production; "local" only for demo/development databases. */
-    AUTH_MODE: z.enum(["supabase", "local"]).default("supabase"),
+    /**
+     * Production: "supabase" (Supabase Auth) or "password" (accounts in this
+     * database, for plain Postgres such as Neon). "local" is demo/development only.
+     */
+    AUTH_MODE: z.enum(["supabase", "password", "local"]).default("supabase"),
     DEMO_MODE: z.enum(["true", "false"]).default("false"),
     LOCAL_AUTH_SECRET: z.string().optional(),
+    /** Signs session cookies when AUTH_MODE=password. */
+    AUTH_SECRET: z.string().optional(),
+    /** One-time code for creating the first Owner at /setup (AUTH_MODE=password). */
+    SETUP_CODE: z.string().optional(),
     NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
     NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
-    STORAGE_DRIVER: z.enum(["supabase", "local"]).default("supabase"),
+    STORAGE_DRIVER: z.enum(["supabase", "vercel-blob", "local"]).default("supabase"),
     SUPABASE_STORAGE_BUCKET: z.string().default("ovi-private"),
     LOCAL_STORAGE_DIR: z.string().default(".data/storage"),
     CRON_SECRET: z.string().optional(),
@@ -40,6 +47,13 @@ const schema = z
       if (!env.LOCAL_AUTH_SECRET || env.LOCAL_AUTH_SECRET.length < 32) {
         ctx.addIssue({ code: "custom", message: "LOCAL_AUTH_SECRET must be at least 32 characters." });
       }
+    } else if (env.AUTH_MODE === "password") {
+      if (!env.AUTH_SECRET || env.AUTH_SECRET.length < 32) {
+        ctx.addIssue({ code: "custom", message: "AUTH_SECRET must be at least 32 characters when AUTH_MODE=password." });
+      }
+      if (env.SETUP_CODE && env.SETUP_CODE.length < 16) {
+        ctx.addIssue({ code: "custom", message: "SETUP_CODE must be at least 16 characters." });
+      }
     } else if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       ctx.addIssue({
         code: "custom",
@@ -51,6 +65,9 @@ const schema = z
         code: "custom",
         message: "STORAGE_DRIVER=supabase requires NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
       });
+    }
+    if (env.STORAGE_DRIVER === "local" && process.env.VERCEL) {
+      ctx.addIssue({ code: "custom", message: "STORAGE_DRIVER=local loses files on Vercel. Use vercel-blob or supabase." });
     }
   });
 
@@ -71,5 +88,8 @@ export function env(): Env {
   }
   return cached;
 }
+
+/** True when accounts and password hashes live in this database, not in Supabase Auth. */
+export const ownsPasswords = () => env().AUTH_MODE !== "supabase";
 
 export const isDemo = () => env().DEMO_MODE === "true";

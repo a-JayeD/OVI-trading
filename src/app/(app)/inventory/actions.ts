@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { formObject, runAction, zf } from "@/server/actions";
 import { requireContext } from "@/server/context";
-import { IMAGE_TYPES, newKey, putObject, sniffMime } from "@/server/storage";
+import { discardStaged, IMAGE_TYPES, newKey, putObject, readUploads, sniffMime } from "@/server/storage";
 
 const year = z.coerce.number().int().min(1950).max(2100).optional();
 
@@ -196,13 +196,13 @@ export async function uploadVehicleImages(vehicleId: string, _prev: ActionResult
   return runAction(async () => {
     const ctx = await requireContext();
     if (!ctx.can("inventory.images")) return { ok: false, error: "You do not have permission to manage images." };
-    const files = fd.getAll("images").filter((f): f is File => f instanceof File && f.size > 0);
+    const files = readUploads(fd, "images", ctx.userId);
     if (files.length === 0) return { ok: false, error: "Choose one or more images to upload." };
     if (files.length > 20) return { ok: false, error: "Upload at most 20 images at a time." };
     const prepared: { key: string; bytes: Uint8Array; mime: string; name: string; size: number }[] = [];
     for (const file of files) {
       if (file.size > MAX_IMAGE) return { ok: false, error: `${file.name} is larger than 15 MB.` };
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = await file.bytes();
       const mime = sniffMime(bytes, file.type);
       if (!mime || !IMAGE_TYPES[mime]) return { ok: false, error: `${file.name} is not a JPEG, PNG, WebP or AVIF image.` };
       prepared.push({ key: newKey(`vehicles/${vehicleId}`, IMAGE_TYPES[mime]!), bytes, mime, name: file.name.slice(0, 200), size: file.size });
@@ -218,6 +218,7 @@ export async function uploadVehicleImages(vehicleId: string, _prev: ActionResult
         order++;
       }
     });
+    await discardStaged(fd, "images", ctx.userId);
     revalidatePath(`/inventory/${vehicleId}`);
     return { ok: true, message: `${prepared.length} image${prepared.length === 1 ? "" : "s"} uploaded` };
   });

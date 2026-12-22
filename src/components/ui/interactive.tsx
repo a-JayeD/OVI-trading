@@ -6,6 +6,7 @@ import { Dialog as RDialog, DropdownMenu as RMenu } from "radix-ui";
 import {
   useActionState,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -13,25 +14,28 @@ import {
   type ReactNode,
 } from "react";
 import { useFormStatus } from "react-dom";
+import { StagingContext, stageFiles } from "./direct-upload";
 import { FieldErrorsContext } from "./fields";
 import { Button, cn, Notice, type ButtonSize, type ButtonVariant } from "./primitives";
 
 import type { ActionResult, ServerAction } from "@/lib/action-result";
 
 /* ------------------------------------------------------------------ Toast */
-type ToastItem = { id: number; message: string; tone: "success" | "danger" };
+type ToastItem = { id: number; message: string; tone: "success" | "danger"; sticky: boolean };
 let toasts: ToastItem[] = [];
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-export function toast(message: string, tone: ToastItem["tone"] = "success") {
-  const id = Date.now() + Math.random();
-  toasts = [...toasts, { id, message, tone }];
+function dismiss(id: number) {
+  toasts = toasts.filter((t) => t.id !== id);
   emit();
-  setTimeout(() => {
-    toasts = toasts.filter((t) => t.id !== id);
-    emit();
-  }, 4200);
+}
+
+export function toast(message: string, tone: ToastItem["tone"] = "success", sticky = false) {
+  const id = Date.now() + Math.random();
+  toasts = [...toasts, { id, message, tone, sticky }];
+  emit();
+  if (!sticky) setTimeout(() => dismiss(id), 4200);
 }
 
 export function Toaster() {
@@ -55,7 +59,12 @@ export function Toaster() {
           ) : (
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tone-danger)]" />
           )}
-          <span>{t.message}</span>
+          <span className={cn(t.sticky && "min-w-0 break-words select-text")}>{t.message}</span>
+          {t.sticky && (
+            <button type="button" onClick={() => dismiss(t.id)} className="rounded-md p-0.5 text-ink-3 hover:bg-surface-3 hover:text-ink" aria-label="Dismiss message">
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       ))}
     </div>
@@ -81,22 +90,24 @@ export function ActionForm({
   id?: string;
 }) {
   const router = useRouter();
+  const stagingPrefix = useContext(StagingContext);
   // Feedback and navigation happen in the action wrapper, not in an effect:
   // a successful action often removes this form's own row on refresh (e.g. an
   // approved request), unmounting the component before any effect could run.
   const wrapped = useCallback(
     async (prev: ActionResult, fd: FormData): Promise<ActionResult> => {
-      const result = await action(prev, fd);
+      const staged = await stageFiles(fd, stagingPrefix);
+      const result = staged.ok ? await action(prev, staged.formData) : staged;
       if (result.ok) {
         const msg = result.message ?? successMessage;
-        if (msg) toast(msg);
+        if (msg) toast(msg, "success", result.sticky);
         if (result.redirectTo) router.push(result.redirectTo);
       } else {
         toast(result.error, "danger");
       }
       return result;
     },
-    [action, successMessage, router],
+    [action, successMessage, router, stagingPrefix],
   );
   const [state, formAction] = useActionState(wrapped, { ok: true } as ActionResult);
   const handled = useRef<ActionResult | null>(state);

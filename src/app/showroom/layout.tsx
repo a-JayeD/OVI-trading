@@ -5,6 +5,10 @@ import { notFound } from "next/navigation";
 import { env, isDemo } from "@/server/env";
 import { companyProfile, phoneDigits } from "@/server/queries/showroom";
 
+// Live stock and company details: render per request, never at build time
+// (the build has no database).
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata(): Promise<Metadata> {
   const company = await companyProfile();
   const name = company?.company_name ?? "Showroom";

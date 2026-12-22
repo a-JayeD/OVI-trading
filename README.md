@@ -6,7 +6,7 @@ OVI DRIVE is a dealership management platform built for **OVI Trading** (premium
 
 **vehicle sourcing → purchase orders → import & clearance → landed cost → inventory → enquiries → quotations → approvals → reservations → sales → payments → delivery → reporting & audit.**
 
-> **Status:** Phases 0–4 and 6 are implemented and verified locally; Phases 5 and 7 are partly done. Still open: after-sales (awaiting confirmation from OVI Trading), outbound email and WhatsApp, Bangla localisation, and production deployment to Supabase + Render (needs the company's accounts). See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** Phases 0–4 and 6 are implemented and verified locally; Phases 5 and 7 are partly done. Still open: after-sales (awaiting confirmation from OVI Trading), outbound email and WhatsApp, and Bangla localisation. See [docs/ROADMAP.md](docs/ROADMAP.md).
 > Company details and business policies come from public sources and are flagged in the app until management confirms them ([docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md)).
 
 ## Modules
@@ -47,7 +47,8 @@ If you already have a local database from an earlier version, run `npm run db:mi
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js development, production build, production server |
 | `npm run db:local [-- --reset]` | Embedded PostgreSQL with the Supabase compatibility shim + all migrations |
-| `npm run db:migrate` | Apply pending migrations to `DATABASE_URL` (e.g. Supabase) |
+| `npm run db:migrate` | Apply pending migrations to `DATABASE_URL` (Supabase, or Neon with `AUTH_MODE=password`) |
+| `npm run build:vercel` | Vercel build: apply migrations (production deployments only), then build |
 | `npm run db:seed:demo` | Load synthetic demo data (refuses unless `DEMO_MODE=true`) |
 | `npm test` | Database business-rule & security tests + unit tests |
 | `npm run test:smoke` | HTTP check of every page for five roles (needs the dev server) |
@@ -55,9 +56,31 @@ If you already have a local database from an earlier version, run `npm run db:mi
 | `npm run typecheck` / `lint` | TypeScript and ESLint |
 | `npm run docs:permissions` | Regenerate the permission matrix from the database |
 
+## Deploy to Vercel + Neon
+
+`vercel.json` sets the build command, region (Singapore) and daily job. No Supabase project is needed.
+
+1. Create a Neon database and a Vercel project linked to this repository.
+2. In the project, create a **private** Blob store and connect it. Uploads go straight from the browser to it, because Vercel limits request bodies to 4.5 MB.
+3. Set these environment variables for Production:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | Neon **pooled** connection string (migrations switch to the direct host themselves) |
+   | `AUTH_MODE` / `STORAGE_DRIVER` | `password` / `vercel-blob` |
+   | `DEMO_MODE` | `false` |
+   | `DB_POOL_MAX` / `DB_PREPARE` | `3` / `false` |
+   | `AUTH_SECRET`, `CRON_SECRET`, `SETUP_CODE` | Three different random values, e.g. `openssl rand -hex 32` |
+   | `APP_URL` | `https://<your domain>` |
+
+4. Deploy to production. The build creates the schema and applies pending migrations.
+5. Open `/setup`, enter the `SETUP_CODE` and create the Owner account. The page closes afterwards. Add everyone else under **Settings → Team & roles**.
+
+Preview deployments never run migrations. Give them their own Neon branch if you want to use them.
+
 ## Verification (as of this build)
 
-- **96 automated tests pass:** 85 against real PostgreSQL (covering acceptance tests 1–8: acquisition, enquiry, reservation, sale, financial visibility, audit, bypass-proof security, reporting rules, plus document versions, shared-cost allocation, shared rate limiting and the public showroom functions) and 11 unit tests
+- **99 automated tests pass:** 88 against real PostgreSQL (covering acceptance tests 1–8: acquisition, enquiry, reservation, sale, financial visibility, audit, bypass-proof security, reporting rules, plus document versions, shared-cost allocation, shared rate limiting and the public showroom functions) and 11 unit tests
 - **Smoke test:** every page loads for Owner, Sales rep, Finance, Inventory and Auditor. Restricted pages redirect to Forbidden, other people's records are hidden by RLS, the public API exposes no internal fields, and the showroom loads without a session and leaks no chassis numbers
 - **Browser end-to-end:** discount and reservation approval → lead creation → deposit verification → sale completion. Photo and document upload, authorised download, access logging and document versions. Shared-cost allocation and void. Showroom enquiry → lead
 - `tsc` clean, ESLint clean, `next build` succeeds. GitHub Actions runs lint, tests, build and typecheck on every push and pull request

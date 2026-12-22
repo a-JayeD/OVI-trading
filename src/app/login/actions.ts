@@ -27,5 +27,5 @@ export async function signInAction(_prev: ActionResult, formData: FormData): Pro
   }
   const result = await signIn(parsed.data.email, parsed.data.password);
   if (!result.ok) return { ok: false, error: result.error };
-  redirect("/dashboard");
+  redirect(result.mustChangePassword ? "/auth/set-password" : "/dashboard");
 }

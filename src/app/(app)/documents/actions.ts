@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { formObject, runAction, zf } from "@/server/actions";
 import { requireContext } from "@/server/context";
-import { DOCUMENT_TYPES, newKey, putObject, sniffMime } from "@/server/storage";
+import { discardStaged, DOCUMENT_TYPES, newKey, putObject, readUploads, sniffMime } from "@/server/storage";
 
 const LINK_COLUMNS = [
   "vehicle_id", "customer_id", "sale_id", "partner_id", "reservation_id", "quotation_id",
@@ -17,13 +17,13 @@ const MAX_DOC = 50 * 1024 * 1024;
 type PreparedFile = { key: string; bytes: Uint8Array; mime: string; name: string; size: number; sha256: string };
 
 /** Validate the uploaded file by size and content (not by its name or declared type). */
-async function prepareFile(fd: FormData): Promise<PreparedFile | Extract<ActionResult, { ok: false }>> {
-  const file = fd.get("file");
-  if (!(file instanceof File) || file.size === 0) {
+async function prepareFile(fd: FormData, userId: string): Promise<PreparedFile | Extract<ActionResult, { ok: false }>> {
+  const [file] = readUploads(fd, "file", userId);
+  if (!file) {
     return { ok: false, error: "Choose a file to upload.", fieldErrors: { file: "File is required" } };
   }
   if (file.size > MAX_DOC) return { ok: false, error: "Files must be 50 MB or smaller." };
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const bytes = await file.bytes();
   const mime = sniffMime(bytes, file.type);
   if (!mime || !DOCUMENT_TYPES[mime]) {
     return { ok: false, error: "Unsupported file type. Upload PDF, image, Word, Excel or CSV files." };
@@ -47,7 +47,7 @@ export async function uploadDocument(_prev: ActionResult, fd: FormData): Promise
       notes: zf.text(1000),
       revalidate: zf.text(200),
     }).parse(formObject(fd));
-    const f = await prepareFile(fd);
+    const f = await prepareFile(fd, ctx.userId);
     if ("ok" in f) return f;
     const row: Record<string, unknown> = {
       category: d.category, title: d.title, storage_path: f.key, file_name: f.name, mime_type: f.mime,
@@ -60,6 +60,7 @@ export async function uploadDocument(_prev: ActionResult, fd: FormData): Promise
       await sql`insert into public.documents ${sql(row as never)}`;
       await putObject(f.key, f.bytes, f.mime);
     });
+    await discardStaged(fd, "file", ctx.userId);
     if (d.revalidate?.startsWith("/")) revalidatePath(d.revalidate);
     revalidatePath("/documents");
     return { ok: true, message: "Document uploaded" };
@@ -80,7 +81,7 @@ export async function uploadDocumentVersion(documentId: string, _prev: ActionRes
       is_confidential: zf.bool(),
       notes: zf.text(1000),
     }).parse(formObject(fd));
-    const f = await prepareFile(fd);
+    const f = await prepareFile(fd, ctx.userId);
     if ("ok" in f) return f;
     const id = await ctx.db(async (sql) => {
       const [prev] = await sql<{ category: string }[]>`
@@ -94,6 +95,7 @@ export async function uploadDocumentVersion(documentId: string, _prev: ActionRes
       await putObject(f.key, f.bytes, f.mime);
       return row!.id;
     });
+    await discardStaged(fd, "file", ctx.userId);
     if (!id) return { ok: false, error: "This document is no longer the current version. Open the latest version to replace it." };
     revalidatePath("/documents");
     return { ok: true, message: "New version uploaded", redirectTo: `/documents/${id}` };

@@ -6,7 +6,7 @@ import {
   Scale, ScrollText, Search, Settings, Shield, Ship, Sun, Users, Wallet, X,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Dialog as RDialog } from "radix-ui";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { relative } from "@/lib/format";
@@ -246,6 +246,7 @@ function Notifications({ items, unread, markRead }: { items: ShellNotification[]
 }
 
 export function AppShell(props: ShellProps) {
+  const router = useRouter();
   const [collapsed, setCollapsed] = useStoredFlag("ovi-sidebar", "collapsed");
   const [mobileOpen, setMobileOpen] = useState(false);
   const toggleCollapsed = () => setCollapsed(!collapsed);
@@ -329,6 +330,11 @@ export function AppShell(props: ShellProps) {
                 <p className="mt-1 text-xs text-gold-ink">{props.user.roles.join(", ") || "No role assigned"}</p>
               </div>
               <MenuSeparator />
+              {!props.demo && (
+                <MenuItem onSelect={() => router.push("/auth/set-password")}>
+                  <KeyRound className="h-4 w-4" /> Change password
+                </MenuItem>
+              )}
               <MenuItem onSelect={() => props.signOutAction()}>
                 <LogOut className="h-4 w-4" /> Sign out
               </MenuItem>

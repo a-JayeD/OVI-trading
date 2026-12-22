@@ -2,7 +2,9 @@ import { after } from "next/server";
 import { AppShell } from "@/components/shell/app-shell";
 import { NAV } from "@/components/shell/nav";
 import { requireContext } from "@/server/context";
-import { isDemo } from "@/server/env";
+import { StagingProvider } from "@/components/ui/direct-upload";
+import { stagedPrefix } from "@/lib/uploads";
+import { env, isDemo } from "@/server/env";
 import { maybeRunHousekeeping } from "@/server/housekeeping";
 import { markAllNotificationsRead, signOutAction } from "./shell-actions";
 
@@ -48,7 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       signOutAction={signOutAction}
       markReadAction={markAllNotificationsRead}
     >
-      {children}
+      <StagingProvider prefix={env().STORAGE_DRIVER === "vercel-blob" ? stagedPrefix(ctx.userId) : null}>{children}</StagingProvider>
     </AppShell>
   );
 }

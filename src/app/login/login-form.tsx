@@ -40,7 +40,7 @@ export function LoginForm({ demo }: { demo: { password: string; accounts: { role
         </div>
         <Submit />
         <p className="text-center text-xs text-ink-3">
-          Forgot your password? Ask an administrator to send a reset link.
+          Forgot your password? Ask an administrator to reset it.
         </p>
       </form>
       {demo && (

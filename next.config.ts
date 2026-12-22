@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const isProd = process.env.NODE_ENV === "production";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 
+// With Vercel Blob the browser uploads files straight to the Blob API.
+const blobUploads = process.env.STORAGE_DRIVER === "vercel-blob" ? " https://vercel.com/api/blob https://vercel.com/api/blob/" : "";
+
 const csp = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -13,7 +16,7 @@ const csp = [
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
-  `connect-src 'self'${supabaseUrl ? ` ${supabaseUrl}` : ""}`,
+  `connect-src 'self'${supabaseUrl ? ` ${supabaseUrl}` : ""}${blobUploads}`,
 ].join("; ");
 
 const securityHeaders = [

@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import { del, get, put } from "@vercel/blob";
+import { z } from "zod";
+import { STAGED_SUFFIX, stagedPrefix } from "@/lib/uploads";
 import { env } from "./env";
 
 /**
@@ -10,8 +13,14 @@ import { env } from "./env";
  * download goes through a route handler that first checks access with the
  * user's RLS context, then streams the bytes with the server's credentials.
  *
- *   STORAGE_DRIVER=supabase → private Supabase Storage bucket (production)
- *   STORAGE_DRIVER=local    → .data/storage on the server's disk (development)
+ *   STORAGE_DRIVER=supabase    → private Supabase Storage bucket (production)
+ *   STORAGE_DRIVER=vercel-blob → private Vercel Blob store (production on Vercel)
+ *   STORAGE_DRIVER=local       → .data/storage on the server's disk (development)
+ *
+ * Vercel rejects request bodies above 4.5 MB, so with vercel-blob the browser
+ * first uploads each file straight to a private staging path and the form then
+ * carries only a reference. readUploads() returns the same thing either way, so
+ * callers validate the actual bytes in both cases.
  */
 
 export const IMAGE_TYPES: Record<string, string> = {
@@ -74,8 +83,22 @@ export async function putObject(key: string, bytes: Uint8Array, contentType: str
     await writeFile(full, bytes, { flag: "wx" });
     return;
   }
+  if (env().STORAGE_DRIVER === "vercel-blob") {
+    await put(key, Buffer.from(bytes), { access: "private", contentType, addRandomSuffix: false, allowOverwrite: false });
+    return;
+  }
   const { error } = await supabaseAdmin().storage.from(env().SUPABASE_STORAGE_BUCKET).upload(key, bytes, { contentType, upsert: false });
   if (error) throw new Error(`Upload failed: ${error.message}`);
+}
+
+/** File contents for an HTTP response. Blobs are streamed: Vercel caps buffered responses at 4.5 MB. */
+export async function openObject(key: string): Promise<BodyInit | null> {
+  if (env().STORAGE_DRIVER === "vercel-blob") {
+    const result = await get(key, { access: "private" });
+    return result?.statusCode === 200 ? result.stream : null;
+  }
+  const bytes = await getObject(key);
+  return bytes ? Buffer.from(bytes) : null;
 }
 
 export async function getObject(key: string): Promise<Uint8Array | null> {
@@ -86,7 +109,69 @@ export async function getObject(key: string): Promise<Uint8Array | null> {
       return null;
     }
   }
+  if (env().STORAGE_DRIVER === "vercel-blob") {
+    const result = await get(key, { access: "private" });
+    return result?.statusCode === 200 ? new Uint8Array(await new Response(result.stream).arrayBuffer()) : null;
+  }
   const { data, error } = await supabaseAdmin().storage.from(env().SUPABASE_STORAGE_BUCKET).download(key);
   if (error || !data) return null;
   return new Uint8Array(await data.arrayBuffer());
+}
+
+export interface UploadedFile {
+  name: string;
+  type: string;
+  size: number;
+  bytes: () => Promise<Uint8Array>;
+}
+
+const stagedSchema = z.object({
+  path: z.string().max(200),
+  name: z.string().min(1).max(500),
+  type: z.string().max(200),
+  size: z.number().int().positive(),
+});
+
+/**
+ * Files submitted under a form field, whether sent in the form or staged in
+ * Blob storage. A staged path is accepted only inside the user's own staging
+ * folder, so nobody can claim another user's upload or an existing document.
+ */
+export function readUploads(fd: FormData, field: string, userId: string): UploadedFile[] {
+  const direct = fd.getAll(field).filter((f): f is File => f instanceof File && f.size > 0)
+    .map((f) => ({ name: f.name, type: f.type, size: f.size, bytes: async () => new Uint8Array(await f.arrayBuffer()) }));
+  if (env().STORAGE_DRIVER !== "vercel-blob") return direct;
+
+  const staged = fd.getAll(field + STAGED_SUFFIX).filter((v): v is string => typeof v === "string").map((raw) => {
+    const ref = stagedSchema.parse(JSON.parse(raw));
+    if (!isStagedPath(ref.path, userId)) throw new Error("Invalid staged upload path");
+    return {
+      name: ref.name, type: ref.type, size: ref.size,
+      bytes: async () => {
+        const bytes = await getObject(ref.path);
+        if (!bytes) throw new Error("Staged upload not found");
+        // The declared size was used for limits, so the stored file must match it.
+        if (bytes.byteLength !== ref.size) throw new Error("Staged upload size mismatch");
+        return bytes;
+      },
+    };
+  });
+  return [...direct, ...staged];
+}
+
+export function isStagedPath(pathname: string, userId: string): boolean {
+  const prefix = stagedPrefix(userId);
+  return pathname.startsWith(prefix) && /^[0-9a-f-]{36}$/.test(pathname.slice(prefix.length));
+}
+
+/** Remove staged copies once saved. Best effort: they also expire by themselves after a day or two. */
+export async function discardStaged(fd: FormData, field: string, userId: string): Promise<void> {
+  if (env().STORAGE_DRIVER !== "vercel-blob") return;
+  try {
+    const paths = fd.getAll(field + STAGED_SUFFIX).filter((v): v is string => typeof v === "string")
+      .map((raw) => stagedSchema.parse(JSON.parse(raw)).path).filter((p) => isStagedPath(p, userId));
+    if (paths.length) await del(paths);
+  } catch (error) {
+    console.error("could not remove staged uploads", error);
+  }
 }

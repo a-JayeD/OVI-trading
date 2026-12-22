@@ -9,7 +9,7 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { formObject, runAction, zf } from "@/server/actions";
 import { requireContext } from "@/server/context";
 import { withSystem } from "@/server/db";
-import { env } from "@/server/env";
+import { env, ownsPasswords } from "@/server/env";
 
 const employeeSchema = z.object({
   employee_code: zf.required("Employee ID", 30),
@@ -24,8 +24,9 @@ function tempPassword() {
 }
 
 /**
- * Invite-only onboarding. Supabase mode sends an invitation email; local demo
- * mode creates the account with a one-time temporary password shown once.
+ * Invite-only onboarding. Supabase mode sends an invitation email; otherwise
+ * the account gets a temporary password, shown once, which the employee is
+ * asked to replace when they sign in.
  */
 export async function createEmployee(_prev: ActionResult, fd: FormData): Promise<ActionResult> {
   return runAction(async () => {
@@ -46,11 +47,12 @@ export async function createEmployee(_prev: ActionResult, fd: FormData): Promise
     // 2. Auth account (privileged — only after the permission check above)
     let message: string;
     let userId: string;
-    if (env().AUTH_MODE === "local") {
+    if (ownsPasswords()) {
       const password = tempPassword();
       const [u] = await withSystem((sql) => sql<{ id: string }[]>`
-        insert into auth.users (email, encrypted_password, email_confirmed_at)
-        values (${d.email}, extensions.crypt(${password}, extensions.gen_salt('bf', 10)), now()) returning id`);
+        insert into auth.users (email, encrypted_password, email_confirmed_at, raw_app_meta_data)
+        values (${d.email}, extensions.crypt(${password}, extensions.gen_salt('bf', 10)), now(),
+                '{"must_change_password": true}'::jsonb) returning id`);
       userId = u!.id;
       message = `Account created. Temporary password (shown once): ${password}`;
     } else {
@@ -62,7 +64,7 @@ export async function createEmployee(_prev: ActionResult, fd: FormData): Promise
     }
     await withSystem((sql) => sql`update public.employees set user_id = ${userId}, account_status = 'active' where id = ${employeeId}`);
     revalidatePath("/settings/team");
-    return { ok: true, message };
+    return { ok: true, message, sticky: ownsPasswords() };
   });
 }
 
@@ -93,11 +95,14 @@ export async function resetEmployeePassword(employeeId: string, _prev: ActionRes
     if (!ctx.can("team.manage")) return { ok: false, error: "You do not have permission to reset passwords." };
     const [emp] = await ctx.db((sql) => sql<{ user_id: string | null; email: string }[]>`select user_id, email from public.employees where id = ${employeeId}`);
     if (!emp?.user_id) return { ok: false, error: "This employee has no sign-in account yet." };
-    if (env().AUTH_MODE === "local") {
+    if (ownsPasswords()) {
       const password = tempPassword();
-      await withSystem((sql) => sql`update auth.users set encrypted_password = extensions.crypt(${password}, extensions.gen_salt('bf', 10)) where id = ${emp.user_id}`);
+      await withSystem((sql) => sql`
+        update auth.users set encrypted_password = extensions.crypt(${password}, extensions.gen_salt('bf', 10)),
+          raw_app_meta_data = raw_app_meta_data || '{"must_change_password": true}'::jsonb, updated_at = now()
+        where id = ${emp.user_id}`);
       await withSystem((sql) => sql`select audit.log_security_event('auth.password_reset_by_admin', ${emp.user_id}::uuid, ${sql.json({ by: ctx.employee.id })})`);
-      return { ok: true, message: `New temporary password (shown once): ${password}` };
+      return { ok: true, message: `New temporary password (shown once): ${password}`, sticky: true };
     }
     const admin = createClient(env().NEXT_PUBLIC_SUPABASE_URL!, env().SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
     const { error } = await admin.auth.resetPasswordForEmail(emp.email, { redirectTo: `${env().APP_URL ?? ""}/auth/confirm` });

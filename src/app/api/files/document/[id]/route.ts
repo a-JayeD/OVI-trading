@@ -1,5 +1,5 @@
 import { resolveContext } from "@/server/context";
-import { getObject } from "@/server/storage";
+import { openObject } from "@/server/storage";
 
 /**
  * Document download: RLS decides visibility (incl. confidential documents),
@@ -18,10 +18,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return ok ? d : null;
   });
   if (!doc) return new Response("Not found", { status: 404 });
-  const bytes = await getObject(doc.storage_path);
-  if (!bytes) return new Response("File missing from storage", { status: 404 });
+  const body = await openObject(doc.storage_path);
+  if (!body) return new Response("File missing from storage", { status: 404 });
   const safeName = doc.file_name.replace(/[^\w.\- ]+/g, "_");
-  return new Response(Buffer.from(bytes), {
+  return new Response(body, {
     headers: {
       "Content-Type": doc.mime_type,
       "Content-Disposition": `attachment; filename="${safeName}"`,

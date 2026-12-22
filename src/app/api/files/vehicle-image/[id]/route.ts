@@ -1,5 +1,5 @@
 import { resolveContext } from "@/server/context";
-import { getObject } from "@/server/storage";
+import { openObject } from "@/server/storage";
 
 /** Streams a vehicle image after an RLS-checked lookup (inventory.view). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -10,9 +10,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const [img] = await r.ctx.db((sql) => sql<{ storage_path: string; mime_type: string }[]>`
     select storage_path, mime_type from public.vehicle_images where id = ${id} and removed_at is null`);
   if (!img) return new Response("Not found", { status: 404 });
-  const bytes = await getObject(img.storage_path);
-  if (!bytes) return new Response("Not found", { status: 404 });
-  return new Response(Buffer.from(bytes), {
+  const body = await openObject(img.storage_path);
+  if (!body) return new Response("Not found", { status: 404 });
+  return new Response(body, {
     headers: {
       "Content-Type": img.mime_type,
       "Cache-Control": "private, max-age=3600",

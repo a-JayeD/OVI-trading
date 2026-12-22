@@ -27,7 +27,7 @@ const users = Object.fromEntries((await sql`select email, id from auth.users`).m
 await sql.end();
 
 const token = (email) => new SignJWT({ role: "authenticated" }).setProtectedHeader({ alg: "HS256" }).setSubject(users[email])
-  .setIssuer("ovi-drive").setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(process.env.LOCAL_AUTH_SECRET));
+  .setIssuer("ovi-drive").setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(process.env.AUTH_SECRET ?? process.env.LOCAL_AUTH_SECRET));
 
 const pages = [
   "/dashboard", "/dashboard?range=12m", "/inventory", "/inventory?view=table", "/inventory/new", `/inventory/${ids.vehicle}`,
