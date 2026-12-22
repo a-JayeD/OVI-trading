@@ -1,14 +1,23 @@
-/* eslint-disable @next/next/no-img-element -- public photos are streamed through /api/public/images */
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { VehiclePlaceholder } from "@/components/vehicles/vehicle-visual";
-import { Badge, buttonClass, cn } from "@/components/ui/primitives";
-import { bdt, num } from "@/lib/format";
-import { catalogue, facets, PAGE_SIZE, type CatalogueFilters, type PublicVehicle } from "@/server/queries/showroom";
+import { VehicleCard } from "@/components/showroom/vehicle-card";
+import { buttonClass, cn } from "@/components/ui/primitives";
+import { num } from "@/lib/format";
+import { catalogue, facets, PAGE_SIZE, type CatalogueFilters } from "@/server/queries/showroom";
 
-type SP = { q?: string; brand?: string; body?: string; fuel?: string; maxPrice?: string; minYear?: string; page?: string };
+type SP = { q?: string; brand?: string; body?: string; fuel?: string; maxPrice?: string; minYear?: string; page?: string; sort?: string };
+
+const SORTS = [
+  { value: "newest", label: "Recently added" },
+  { value: "price_asc", label: "Price: low to high" },
+  { value: "price_desc", label: "Price: high to low" },
+  { value: "year_desc", label: "Newest model year" },
+  { value: "mileage_asc", label: "Lowest mileage" },
+];
 
 const BUDGETS = [
+  { value: "3000000", label: "Up to ৳ 30 lakh" },
   { value: "5000000", label: "Up to ৳ 50 lakh" },
   { value: "10000000", label: "Up to ৳ 1 crore" },
   { value: "20000000", label: "Up to ৳ 2 crore" },
@@ -17,7 +26,7 @@ const BUDGETS = [
 ];
 
 const select =
-  "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25";
+  "h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25";
 
 function positiveInt(v: string | undefined) {
   const n = Number(v);
@@ -29,6 +38,8 @@ function short(v: string | undefined, max = 60) {
   return s ? s.slice(0, max) : undefined;
 }
 
+export const metadata: Metadata = { title: "Our vehicles" };
+
 export default async function ShowroomPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const page = positiveInt(sp.page) ?? 1;
@@ -36,7 +47,8 @@ export default async function ShowroomPage({ searchParams }: { searchParams: Pro
     q: short(sp.q), brand: short(sp.brand), body: short(sp.body), fuel: short(sp.fuel),
     maxPrice: positiveInt(sp.maxPrice), minYear: positiveInt(sp.minYear),
   };
-  const [{ total, vehicles }, f] = await Promise.all([catalogue(filters, page), facets()]);
+  const sort = SORTS.some((x) => x.value === sp.sort) ? sp.sort : undefined;
+  const [{ total, vehicles }, f] = await Promise.all([catalogue({ ...filters, sort }, page), facets()]);
   const of = (kind: string) => f.filter((x) => x.kind === kind);
   const bodyCode = Object.fromEntries(of("body_type").map((b) => [b.label, b.value]));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -47,19 +59,30 @@ export default async function ShowroomPage({ searchParams }: { searchParams: Pro
   };
   const years = Array.from({ length: 12 }, (_, i) => new Date().getFullYear() - i);
 
-  return (
-    <div className="animate-fade-up">
-      <div className="mb-6">
-        <div className="mb-3 h-px w-16 bg-gold" />
-        <h1 className="font-display text-[40px] leading-tight font-medium text-ink">Vehicles in our showroom</h1>
-        <p className="mt-1 text-sm text-ink-3">
-          {total === 0 ? "No vehicles match right now." : `${num(total)} vehicle${total === 1 ? "" : "s"}${filtered ? " match your search" : " available to view"}.`}
-          {" "}Every listing is inspected and ready to view by appointment.
-        </p>
-      </div>
+  const bodyHref = (body?: string) => {
+    const qs = new URLSearchParams(Object.entries({ ...sp, body, page: undefined }).filter(([, v]) => v) as [string, string][]);
+    return qs.size ? `/showroom?${qs}` : "/showroom";
+  };
+  const chip = (on: boolean) => cn("inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold transition-colors",
+    on ? "border-gold bg-gold text-[#111315]" : "border-line-strong text-ink-2 hover:border-gold hover:text-gold");
 
-      <form method="get" className="mb-8 grid gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)] sm:grid-cols-2 lg:grid-cols-6">
-        <label className="relative lg:col-span-2">
+  return (
+    <div className="mx-auto w-full max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
+      <h1 className="font-display text-5xl leading-none font-medium text-ink sm:text-6xl">Our vehicles</h1>
+      <p className="mt-3 text-ink-3" role="status">
+        {total === 0 ? "No vehicles match right now." : `${num(total)} vehicle${total === 1 ? "" : "s"}${filtered ? " match your search" : " to browse"}.`}
+      </p>
+
+      {of("body_type").length > 0 && (
+        <nav aria-label="Body type" className="-mx-5 mt-8 flex gap-2 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+          <Link href={bodyHref()} aria-current={!sp.body ? "true" : undefined} className={chip(!sp.body)}>All</Link>
+          {of("body_type").map((b) => <Link key={b.value} href={bodyHref(b.value)} aria-current={sp.body === b.value ? "true" : undefined} className={chip(sp.body === b.value)}>{b.label}<span className="ml-1.5 font-normal opacity-75">{b.vehicles}</span></Link>)}
+        </nav>
+      )}
+
+      <form method="get" className="mt-4 mb-10 grid grid-cols-2 gap-3 rounded-2xl border border-line bg-surface p-4 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_1.15fr_auto]">
+        {sp.body && <input type="hidden" name="body" value={sp.body} />}
+        <label className="relative col-span-2 lg:col-span-1">
           <span className="sr-only">Search</span>
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-4" />
           <input name="q" defaultValue={sp.q} placeholder="Search make, model or year" className={cn(select, "pl-9")} />
@@ -68,12 +91,6 @@ export default async function ShowroomPage({ searchParams }: { searchParams: Pro
           <select name="brand" defaultValue={sp.brand ?? ""} className={select}>
             <option value="">All makes</option>
             {of("brand").map((b) => <option key={b.value} value={b.value}>{b.label} ({b.vehicles})</option>)}
-          </select>
-        </label>
-        <label><span className="sr-only">Body type</span>
-          <select name="body" defaultValue={sp.body ?? ""} className={select}>
-            <option value="">All body types</option>
-            {of("body_type").map((b) => <option key={b.value} value={b.value}>{b.label} ({b.vehicles})</option>)}
           </select>
         </label>
         <label><span className="sr-only">Fuel</span>
@@ -88,15 +105,20 @@ export default async function ShowroomPage({ searchParams }: { searchParams: Pro
             {BUDGETS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
           </select>
         </label>
-        <label className="lg:col-span-2"><span className="sr-only">Model year</span>
+        <label><span className="sr-only">Model year</span>
           <select name="minYear" defaultValue={sp.minYear ?? ""} className={select}>
             <option value="">Any model year</option>
             {years.map((y) => <option key={y} value={y}>{y} or newer</option>)}
           </select>
         </label>
-        <div className="flex gap-2 sm:col-span-2 lg:col-span-4 lg:justify-end">
-          {filtered && <Link href="/showroom" className={buttonClass("ghost", "md")}>Clear</Link>}
-          <button className={buttonClass("primary", "md", "flex-1 lg:flex-none")}>Show vehicles</button>
+        <label><span className="sr-only">Sort by</span>
+          <select name="sort" defaultValue={sort ?? "newest"} className={select}>
+            {SORTS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+          </select>
+        </label>
+        <div className="col-span-2 flex gap-2 lg:col-span-1">
+          <button className={buttonClass("gold", "lg", "flex-1")}>Show</button>
+          {filtered && <Link href="/showroom" className={buttonClass("ghost", "lg")}>Clear</Link>}
         </div>
       </form>
 
@@ -108,7 +130,7 @@ export default async function ShowroomPage({ searchParams }: { searchParams: Pro
         </div>
       ) : (
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {vehicles.map((v) => <VehicleCard key={v.stock_no} v={v} body={bodyCode[v.body_type ?? ""]} />)}
+          {vehicles.map((v, i) => <li key={v.stock_no}><VehicleCard v={v} body={bodyCode[v.body_type ?? ""]} priority={i < 3} /></li>)}
         </ul>
       )}
 
@@ -120,31 +142,5 @@ export default async function ShowroomPage({ searchParams }: { searchParams: Pro
         </nav>
       )}
     </div>
-  );
-}
-
-function VehicleCard({ v, body }: { v: PublicVehicle; body?: string }) {
-  const facts = [v.model_year, v.mileage_km !== null ? `${num(v.mileage_km)} km` : null, v.fuel_type, v.transmission].filter(Boolean);
-  return (
-    <li>
-      <Link href={`/showroom/${encodeURIComponent(v.stock_no)}`}
-        className="group block overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:border-line-strong">
-        <div className="relative aspect-[16/10]">
-          {v.image_ids.length > 0
-            ? <img src={`/api/public/images/${v.image_ids[0]}`} alt={v.title} loading="lazy" className="h-full w-full bg-surface-3 object-cover" />
-            : <VehiclePlaceholder body={body} className="h-full w-full" label="Photos coming soon" />}
-          {v.listing_status !== "available" && (
-            <Badge tone={v.listing_status === "reserved" ? "accent" : "muted"} className="absolute top-3 left-3 capitalize">{v.listing_status}</Badge>
-          )}
-        </div>
-        <div className="px-4 py-3.5">
-          <p className="truncate font-semibold text-ink group-hover:underline">{v.title}</p>
-          <p className="mt-0.5 truncate text-[13px] text-ink-3">{facts.join(" · ")}</p>
-          <p className="mt-2 text-lg font-bold tracking-tight text-ink">
-            {v.listing_status === "available" ? (v.price !== null ? bdt(v.price) : <span className="text-base font-semibold text-gold-ink">Price on request</span>) : <span className="text-base font-semibold text-ink-3">{v.listing_status === "reserved" ? "Reserved" : "Sold"}</span>}
-          </p>
-        </div>
-      </Link>
-    </li>
   );
 }

@@ -23,15 +23,15 @@ export interface CompanyProfile {
 }
 
 export interface CatalogueFilters {
-  brand?: string; body?: string; fuel?: string; minYear?: number; maxPrice?: number; q?: string;
+  brand?: string; body?: string; fuel?: string; minYear?: number; maxPrice?: number; q?: string; sort?: string;
 }
 
 export const PAGE_SIZE = 24;
 
-export async function catalogue(f: CatalogueFilters, page: number) {
+export async function catalogue(f: CatalogueFilters, page = 1, size = PAGE_SIZE) {
   const rows = await withAnon((sql) => sql<(PublicVehicle & { total_count: string })[]>`
     select * from app.public_catalogue(${f.brand ?? null}, ${f.body ?? null}, ${f.fuel ?? null}, ${f.minYear ?? null},
-                                       ${f.maxPrice ?? null}, ${f.q ?? null}, ${PAGE_SIZE}, ${(page - 1) * PAGE_SIZE})`);
+                                       ${f.maxPrice ?? null}, ${f.q ?? null}, ${size}, ${(page - 1) * size}, ${f.sort ?? "newest"})`);
   return { total: Number(rows[0]?.total_count ?? 0), vehicles: rows as PublicVehicle[] };
 }
 
@@ -39,6 +39,12 @@ export const publicVehicle = cache(async (stockNo: string): Promise<PublicVehicl
   const [row] = await withAnon((sql) => sql<PublicVehicle[]>`select * from app.public_vehicle(${stockNo})`);
   return row ?? null;
 });
+
+/** Photographer credits by image id, for photos whose licence asks for one. */
+export async function imageCredits(stockNo: string): Promise<Record<string, string>> {
+  const rows = await withAnon((sql) => sql<{ image_id: string; credit: string }[]>`select * from app.public_image_credits(${stockNo})`);
+  return Object.fromEntries(rows.map((r) => [r.image_id, r.credit]));
+}
 
 export const facets = cache(async () =>
   withAnon((sql) => sql<{ kind: "brand" | "body_type" | "fuel_type"; value: string; label: string; vehicles: string }[]>`

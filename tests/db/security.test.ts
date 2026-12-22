@@ -45,6 +45,16 @@ describe("anonymous visitors", () => {
     expect(Object.keys(listing)).not.toEqual(expect.arrayContaining(["internal_notes", "chassis_no", "id"]));
   });
 
+  it("sorts the catalogue and shows photo credits only for published cars", async () => {
+    await db.sys("insert into public.vehicle_images (vehicle_id, storage_path, mime_type, size_bytes, is_primary, credit) values ($1, 'vehicles/credit-test.jpg', 'image/jpeg', 10, true, 'Photo: A. Person, CC BY-SA 4.0')", [vehicleId]);
+    const [listing] = await db.anon((q) => q("select * from app.public_catalogue(p_sort => 'price_desc')"));
+    const credits = () => db.anon((q) => q("select * from app.public_image_credits($1)", [listing.stock_no]));
+    expect((await credits())[0].credit).toBe("Photo: A. Person, CC BY-SA 4.0");
+    await db.sys("update public.vehicles set is_public = false where id = $1", [vehicleId]);
+    expect(await credits()).toHaveLength(0);
+    await db.sys("update public.vehicles set is_public = true where id = $1", [vehicleId]);
+  });
+
   it("does not see hidden vehicles", async () => {
     await db.sys("update public.vehicles set is_public = false where id = $1", [vehicleId]);
     const rows = await db.anon((q) => q("select * from app.public_catalogue()"));

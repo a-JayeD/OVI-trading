@@ -12,6 +12,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const ext = row.path.split(".").pop();
   const type = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : ext === "avif" ? "image/avif" : "image/jpeg";
   return new Response(body, {
-    headers: { "Content-Type": type, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" },
+    headers: { "Content-Type": type, "Cache-Control": "public, max-age=3600, s-maxage=3600", "X-Content-Type-Options": "nosniff" },
   });
 }
