@@ -17,13 +17,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#111315",
+  themeColor: "#f6f4ef",
   width: "device-width",
   initialScale: 1,
 };
 
 // Applies the saved theme before paint to avoid a flash.
-const themeScript = `try{if(localStorage.getItem('ovi-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}`;
+const themeScript = `try{if(localStorage.getItem('ovi-theme')==='dark'){document.documentElement.classList.add('dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#0d0e10')}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

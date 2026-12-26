@@ -2,8 +2,8 @@
 
 import {
   BarChart3, Bell, BookmarkCheck, CalendarClock, Car, CheckSquare, ChevronLeft, ChevronRight, FileText,
-  FolderLock, Handshake, KanbanSquare, KeyRound, LayoutDashboard, LogOut, Menu as MenuIcon, Moon, Receipt,
-  Scale, ScrollText, Search, Settings, Shield, Ship, Sun, Users, Wallet, X,
+  FolderLock, Handshake, KanbanSquare, KeyRound, LayoutDashboard, LogOut, Menu as MenuIcon, Receipt,
+  Scale, ScrollText, Search, Settings, Shield, Ship, Users, Wallet, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { relative } from "@/lib/format";
 import { Avatar, cn } from "../ui/primitives";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, Toaster } from "../ui/interactive";
+import { ThemeToggle } from "../ui/theme-toggle";
 import { CommandSearch } from "./command-search";
 import { BREADCRUMB_LABELS, type NavGroup } from "./nav";
 
@@ -143,19 +144,6 @@ function Breadcrumbs() {
   );
 }
 
-/** Subscribes to the <html> class list so the toggle reflects the pre-paint theme script. */
-function useDarkMode(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      const mo = new MutationObserver(cb);
-      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-      return () => mo.disconnect();
-    },
-    () => document.documentElement.classList.contains("dark"),
-    () => false,
-  );
-}
-
 /** A boolean preference persisted in localStorage, safe for server rendering. */
 function useStoredFlag(key: string, on: string): [boolean, (v: boolean) => void] {
   const value = useSyncExternalStore(
@@ -177,27 +165,6 @@ function useStoredFlag(key: string, on: string): [boolean, (v: boolean) => void]
     window.dispatchEvent(new Event("ovi-pref"));
   };
   return [value, set];
-}
-
-function ThemeToggle() {
-  const dark = useDarkMode();
-  const toggle = () => {
-    const next = !dark;
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("ovi-theme", next ? "dark" : "light");
-    } catch {}
-  };
-  return (
-    <button
-      onClick={toggle}
-      className="rounded-lg p-2 text-ink-3 hover:bg-surface-3 hover:text-ink"
-      aria-label={dark ? "Switch to light workspace" : "Switch to executive dark mode"}
-      title={dark ? "Light workspace" : "Executive dark mode"}
-    >
-      {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-    </button>
-  );
 }
 
 function Notifications({ items, unread, markRead }: { items: ShellNotification[]; unread: number; markRead: () => Promise<void> }) {
@@ -314,7 +281,12 @@ export function AppShell(props: ShellProps) {
                 </button>
               }
             />
-            <ThemeToggle />
+            <ThemeToggle
+              lightLabel="Switch to light workspace"
+              darkLabel="Switch to executive dark mode"
+              lightTitle="Light workspace"
+              darkTitle="Executive dark mode"
+            />
             <Notifications items={props.notifications} unread={props.unreadCount} markRead={props.markReadAction} />
             <Menu
               trigger={
