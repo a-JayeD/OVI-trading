@@ -11,7 +11,7 @@ export function VehicleCard({ v, body, priority = false, className }: { v: Publi
   const facts = [v.mileage_km !== null ? `${num(v.mileage_km)} km` : null, v.fuel_type, v.transmission].filter(Boolean);
   return (
     <Link href={`/showroom/${encodeURIComponent(v.stock_no)}`}
-      className={cn("group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-colors duration-300 hover:border-gold/60", className)}>
+      className={cn("group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] transition-all duration-300 hover:border-gold-ink/50 dark:hover:border-gold/60", className)}>
       <div className="relative aspect-[16/10] overflow-hidden bg-surface-3">
         {v.image_ids.length > 0
           ? <img src={`/api/public/images/${v.image_ids[0]}`} alt={v.title} loading={priority ? "eager" : "lazy"} decoding="async"
@@ -30,7 +30,7 @@ export function VehicleCard({ v, body, priority = false, className }: { v: Publi
         <p className="mt-1.5 text-[13px] text-ink-3">{facts.join(" · ")}</p>
         <div className="mt-auto flex items-end justify-between gap-3 pt-5">
           <p className="font-display text-[27px] leading-none font-semibold text-gold-ink">{priceLabel(v)}</p>
-          <ArrowUpRight aria-hidden className="h-5 w-5 shrink-0 text-ink-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-gold" />
+          <ArrowUpRight aria-hidden className="h-5 w-5 shrink-0 text-ink-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-gold-ink dark:group-hover:text-gold" />
         </div>
       </div>
     </Link>

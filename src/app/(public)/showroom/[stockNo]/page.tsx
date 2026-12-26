@@ -54,7 +54,7 @@ export default async function ShowroomVehiclePage({ params }: Props) {
       {v.listing_status !== "available" && <Badge tone={v.listing_status === "reserved" ? "accent" : "muted"} className="mb-2 capitalize">{v.listing_status}</Badge>}
       <h1 className="font-display text-[42px] leading-[1.02] font-medium text-balance text-ink">{v.title}</h1>
       <p className="mt-1 text-sm text-ink-3">{[v.model_year, v.mileage_km !== null ? `${num(v.mileage_km)} km` : null, v.fuel_type, v.transmission].filter(Boolean).join(" · ")}</p>
-      <p className="mt-5 font-display text-5xl leading-none font-semibold text-gold">{priceLabel(v)}</p>
+      <p className="mt-5 font-display text-5xl leading-none font-semibold text-gold-ink">{priceLabel(v)}</p>
       {v.listing_status === "available" && v.price !== null && <p className="mt-2 text-sm text-ink-3 tabular-nums">{bdt(v.price)}</p>}
       {(tel || wa) && (
         <div className="mt-6 hidden grid-cols-2 gap-2 lg:grid">
@@ -77,7 +77,7 @@ export default async function ShowroomVehiclePage({ params }: Props) {
 
           <section>
             <h2 className="mb-4 font-display text-3xl font-medium text-ink">Specifications</h2>
-            <dl className="grid overflow-hidden rounded-2xl border border-line bg-surface sm:grid-cols-2">
+            <dl className="grid overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] sm:grid-cols-2">
               {specs.filter(([, val]) => val).map(([k, val]) => (
                 <div key={k} className="flex justify-between gap-4 border-b border-line px-4 py-2.5 text-sm sm:odd:border-r">
                   <dt className="text-ink-3">{k}</dt><dd className="text-right font-semibold text-ink">{val}</dd>
@@ -106,7 +106,7 @@ export default async function ShowroomVehiclePage({ params }: Props) {
         <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
           <div className="hidden lg:block">{summary}</div>
           {v.listing_status === "sold"
-            ? <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-ink-2">This vehicle has been sold. <Link href="/showroom" className="font-semibold text-gold-ink hover:underline">See vehicles still available</Link> or ask us to source a similar one.</p>
+            ? <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-ink-2 shadow-[var(--shadow-card)]">This vehicle has been sold. <Link href="/showroom" className="font-semibold text-gold-ink hover:underline">See vehicles still available</Link> or ask us to source a similar one.</p>
             : <EnquiryForm action={sendEnquiry.bind(null, v.stock_no)} vehicleTitle={`${v.title} · ${v.stock_no}`} />}
         </aside>
       </div>

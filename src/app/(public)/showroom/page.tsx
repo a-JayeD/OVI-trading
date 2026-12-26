@@ -63,8 +63,12 @@ export default async function ShowroomPage({ searchParams }: { searchParams: Pro
     const qs = new URLSearchParams(Object.entries({ ...sp, body, page: undefined }).filter(([, v]) => v) as [string, string][]);
     return qs.size ? `/showroom?${qs}` : "/showroom";
   };
-  const chip = (on: boolean) => cn("inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold transition-colors",
-    on ? "border-gold bg-gold text-[#111315]" : "border-line-strong text-ink-2 hover:border-gold hover:text-gold");
+  const chip = (on: boolean) => cn(
+    "inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold transition-colors",
+    on
+      ? "border-gold bg-gold text-[#111315]"
+      : "border-line-strong bg-surface text-ink-2 shadow-[var(--shadow-card)] hover:border-gold-ink hover:text-gold-ink dark:bg-transparent dark:shadow-none dark:hover:border-gold dark:hover:text-gold",
+  );
 
   return (
     <div className="mx-auto w-full max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
@@ -80,7 +84,7 @@ export default async function ShowroomPage({ searchParams }: { searchParams: Pro
         </nav>
       )}
 
-      <form method="get" className="mt-4 mb-10 grid grid-cols-2 gap-3 rounded-2xl border border-line bg-surface p-4 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_1.15fr_auto]">
+      <form method="get" className="mt-4 mb-10 grid grid-cols-2 gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)] lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_1.15fr_auto]">
         {sp.body && <input type="hidden" name="body" value={sp.body} />}
         <label className="relative col-span-2 lg:col-span-1">
           <span className="sr-only">Search</span>
@@ -123,7 +127,7 @@ export default async function ShowroomPage({ searchParams }: { searchParams: Pro
       </form>
 
       {vehicles.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line-strong bg-surface px-6 py-16 text-center">
+        <div className="rounded-2xl border border-dashed border-line-strong bg-surface px-6 py-16 text-center shadow-[var(--shadow-card)]">
           <p className="font-semibold text-ink">Nothing matches those filters.</p>
           <p className="mt-1 text-sm text-ink-3">New vehicles arrive regularly. Tell us what you are looking for and we will call you.</p>
           {filtered && <Link href="/showroom" className={buttonClass("secondary", "md", "mt-4")}>See all vehicles</Link>}

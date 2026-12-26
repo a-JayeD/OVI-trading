@@ -35,7 +35,7 @@ export function Gallery({ imageIds, title, body, credits = {} }: { imageIds: str
         <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
           {imageIds.map((id, i) => (
             <button key={id} type="button" onClick={() => setActive(i)} aria-label={`Show photo ${i + 1}`} aria-current={i === active}
-              className={cn("aspect-[4/3] overflow-hidden rounded-lg border-2 bg-surface-3", i === active ? "border-gold" : "border-transparent opacity-70 hover:opacity-100")}>
+              className={cn("aspect-[4/3] overflow-hidden rounded-lg border-2 bg-surface-3", i === active ? "border-gold-ink dark:border-gold" : "border-transparent opacity-70 hover:opacity-100")}>
               <img src={`/api/public/images/${id}`} alt="" loading="lazy" className="h-full w-full object-cover" />
             </button>
           ))}
@@ -70,7 +70,7 @@ export function EnquiryForm({ action, vehicleTitle, defaultType = "price_request
   const [type, setType] = useState(defaultType);
   if (state.status === "sent") {
     return (
-      <div className="rounded-2xl border border-line bg-surface p-6 text-center">
+      <div className="rounded-2xl border border-line bg-surface p-6 text-center shadow-[var(--shadow-card)]">
         <CheckCircle2 className="mx-auto h-8 w-8 text-[var(--tone-success)]" />
         <p className="mt-3 font-semibold text-ink">Thank you. We have your enquiry.</p>
         <p className="mt-1 text-sm text-ink-3">A member of our sales team will contact you shortly. Your reference is <span className="font-mono font-semibold text-ink">{state.reference}</span>.</p>
@@ -80,7 +80,7 @@ export function EnquiryForm({ action, vehicleTitle, defaultType = "price_request
   const err = (k: string) => (state.status === "error" ? state.fields?.[k] : undefined);
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <form action={formAction} className="relative space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6" noValidate>
+    <form action={formAction} className="relative space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6" noValidate>
       <div>
         <p className="text-lg font-semibold text-ink">{vehicleTitle ? "Ask about this car" : "Send us a message"}</p>
         {vehicleTitle && <p className="text-[13px] text-ink-3">{vehicleTitle}</p>}
